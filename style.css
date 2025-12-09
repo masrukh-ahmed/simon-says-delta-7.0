@@ -51,13 +51,14 @@ body {
 }
 .red-btn {
   border-top-left-radius: 100%;
-  background-color: rgb(255, 0, 43);
+  background-color: rgb(194, 0, 42);
 }
 .red-btn.active {
-  background-color: rgb(255, 85, 113);
+  background-color: rgb(255, 0, 0);
 }
 .red-btn:active {
   transform: scale(0.95);
+  background-color: rgb(255, 0, 0);
 }
 .green-btn {
   border-top-right-radius: 100%;
@@ -67,27 +68,30 @@ body {
   background-color: rgb(50, 255, 50);
 }
 .green-btn:active {
+  background-color: rgb(50, 255, 50);
   transform: scale(0.95);
 }
 .yellow-btn {
   border-bottom-left-radius: 100%;
-  background-color: rgb(255, 208, 0);
+  background-color: rgb(255, 174, 0);
 }
 .yellow-btn.active {
-  background-color: rgb(255, 228, 109);
+  background-color: rgb(251, 255, 0);
 }
 .yellow-btn:active {
   transform: scale(0.95);
+  background-color: rgb(251, 255, 0);
 }
 .blue-btn {
   border-bottom-right-radius: 100%;
-  background-color: rgb(76, 0, 255);
+  background-color: rgb(51, 0, 172);
 }
 .blue-btn.active {
-  background-color: rgb(178, 146, 255);
+  background-color: rgb(103, 39, 255);
 }
 .blue-btn:active {
   transform: scale(0.95);
+  background-color: rgb(103, 39, 255);
 }
 
 .level-display {

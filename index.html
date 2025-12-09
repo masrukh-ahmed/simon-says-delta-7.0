@@ -18,16 +18,22 @@
     <div class="wrapper">
       <h1 class="header">Simon Says Game</h1>
       <div class="all-btns">
-        <div class="red-btn"></div>
-        <div class="green-btn"></div>
-        <div class="yellow-btn"></div>
-        <div class="blue-btn"></div>
+        <div class="red-btn" data-button="0"></div>
+        <audio src="resources/sounds/red.mp3" data-audio-btn="0"></audio>
+        <div class="green-btn" data-button="1"></div>
+        <audio src="resources/sounds/green.mp3" data-audio-btn="1"></audio>
+        <div class="yellow-btn" data-button="2"></div>
+        <audio src="resources/sounds/yellow.mp3" data-audio-btn="2"></audio>
+        <div class="blue-btn" data-button="3"></div>
+        <audio src="resources/sounds/blue.mp3" data-audio-btn="3"></audio>
+        <audio src="resources/sounds/wrong.mp3"></audio>
       </div>
-      <div class="level-display">Press any key to start</div>
+      <div class="level-display">Click Start</div>
       <div class="start-reset-btn">
         <button class="start-btn">Start</button>
         <button class="reset-btn">Reset</button>
       </div>
     </div>
   </body>
+  <script src="app.js"></script>
 </html>
