@@ -1,3 +1,16 @@
+const startBtn = document.querySelector(".start-btn");
+const resetBtn = document.querySelector(".reset-btn");
+const simonBtns = [...document.querySelectorAll(".all-btns div")];
+const simonBtnsAudio = [...document.querySelectorAll("audio[data-audio-btn]")];
+simonBtnsAudio.forEach((audio) => {
+  audio.currentTime = 0;
+});
+const wrongAudio = document.querySelector(
+  'audio[src="resources/sounds/wrong.mp3"]'
+);
+const showLevel = document.querySelector(".level-display");
+let body = document.querySelector("body");
+
 let userSeq = [];
 let gameSeq = [];
 let level = 0;
@@ -24,6 +37,7 @@ async function startNewRound() {
     }
   } else {
     alert("You won the Game");
+    showLevel.textContent = `You Won The Game`;
     resetGame();
   }
 }
@@ -44,6 +58,7 @@ async function playSequence(sequence) {
 function playSimonBtn(buttonIndex) {
   return new Promise((resolve) => {
     simonBtns[buttonIndex].classList.add("active");
+    simonBtnsAudio[buttonIndex].play();
     setTimeout(() => {
       simonBtns[buttonIndex].classList.remove("active");
       resolve();
@@ -80,6 +95,7 @@ function unlockInput() {
 function handleUserClick(e) {
   if (acceptingInput) {
     processUserInput(Number(e.target.dataset.button));
+    simonBtnsAudio[Number(e.target.dataset.button)].play();
   } else {
     return;
   }
@@ -102,7 +118,6 @@ function processUserInput(clickedBtnIndex) {
 
 function handleRoundResult(status) {
   let { correctSoFar, roundComplete } = status;
-  console.log(correctSoFar, roundComplete);
   if (correctSoFar == true && roundComplete == true) {
     startNewRound();
   } else if (correctSoFar == false) {
@@ -113,6 +128,8 @@ function handleRoundResult(status) {
 }
 function endGame() {
   resetGame();
+  wrongAudio.play();
+  wrongAudio.currentTime = 0;
   body.style.backgroundColor = "rgb(255, 0, 64)";
   setTimeout(() => {
     body.style.backgroundColor = "rgb(51, 51, 63)";
@@ -125,22 +142,16 @@ function resetGame() {
   level = 0;
   acceptingInput = false;
   gameActive = false;
-  showLevel.textContent = `Level ${level}`;
+  showLevel.textContent = `Click Start`;
 }
 
 function roundStartDelay() {
   return new Promise((resolve, reject) => {
     setTimeout(() => {
       resolve();
-    }, 500);
+    }, 1000);
   });
 }
-
-const startBtn = document.querySelector(".start-btn");
-const resetBtn = document.querySelector(".reset-btn");
-const simonBtns = [...document.querySelectorAll(".all-btns div")];
-const showLevel = document.querySelector(".level-display");
-let body = document.querySelector("body");
 
 startBtn.addEventListener("click", startGame);
 resetBtn.addEventListener("click", resetGame);
