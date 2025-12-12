@@ -1,138 +1,105 @@
-1. Revisited the concept of Asynchronous Javascript, where I had completely forgotten about how to write promises and what it's syntax does. the core mistake was assuming that any code placed inside resolve() would be executed and waited for. This is an incorrect mental model. The misunderstanding was treating resolve() as if it controls execution or delays the promise, when in reality it does neither. The incorrect assumption was:
+# Simon Says — project summary
 
-“resolve() runs the code we provide and waits until that code finishes.”
+This is a small **Simon Says** game I picked up again after leaving it unfinished months ago. I couldn’t figure out the core game logic earlier, so I rebuilt the whole thing from scratch with help from ChatGPT to understand where I was going wrong. I plan to reimplement the logic by myself later, but for now this is a short, honest summary of what I built, what was broken, and what I learned.
 
-Based on this belief, the following broken pattern was attempted:
+---
 
-resolve(
-element.classList.add("active");
-setTimeout(() => {
-element.classList.remove("active");
-}, 300);
-);
+## What the game does (short)
 
-This fails for two important reasons. First, resolve() can only accept a single value, not multiple statements. More importantly, calling resolve() immediately marks the promise as fulfilled, regardless of any setTimeout or asynchronous task scheduled afterward. As a result, await stops waiting instantly, and execution continues without any delay.
+- The game generates a sequence of colored buttons (the “game sequence”).
+- The player must repeat the sequence by clicking the colored buttons.
+- Each round the sequence grows by one.
+- If the player presses a wrong button, the round ends.
+- There is start/reset control and basic UI feedback for active buttons.
 
-The correct concept is that a Promise represents work that finishes later, and resolve() is only a signal that this work is complete. It does not execute logic, create delays, or wait for timers. All logic runs normally, and resolve() must be called after the asynchronous operation has finished.
+---
 
-The proper mental model is:
+## How to run
 
-Code runs first → asynchronous work happens → resolve() signals completion.
+1. Open `index.html` in a browser.
+2. Click **Start** to begin.
+3. Watch the pattern play, then repeat it by clicking the colored buttons.
 
-That’s why the correct implementation places resolve() inside the setTimeout callback:
+---
 
-return new Promise(resolve => {
-element.classList.add("active");
-setTimeout(() => {
-element.classList.remove("active");
-resolve();
-}, 300);
-});
+## Major mistakes I made (and the real fixes)
 
-In this version:
+1. **Bad mental model of Promises / `resolve()`**
 
-The button activates immediately.
+   - Wrong idea: thinking `resolve()` runs and waits for code inside it.
+   - Reality: `resolve()` only signals completion. Any timers must call `resolve()` inside their callback.
+   - Fix (correct pattern):
 
-The timer delays the operation.
+   ```js
+   function playBtn(num) {
+     return new Promise((resolve) => {
+       colorBtns[num].classList.add("active");
+       setTimeout(() => {
+         colorBtns[num].classList.remove("active");
+         resolve();
+       }, 300);
+     });
+   }
+   ```
 
-The promise is resolved only after the delay finishes.
+   - Takeaway: `await` only pauses for the Promise to resolve — `resolve()` must happen after the async work finishes.
 
-await correctly pauses execution until the visual action completes.
+2. **Using event handlers with the wrong assumptions**
 
-Correct takeaway
+   - Wrong: passing a function that expects an array as an event handler and using `this` blindly. The handler receives an `Event` object, not your game array.
+   - Fix: separate the handler that reads `event` from the logic that processes an index. Example pattern:
 
-resolve() does not run or delay code.
+   ```js
+   function onColorClick(e) {
+     const idx = Number(e.currentTarget.dataset.button);
+     handlePlayerInput(idx);
+   }
+   colorBtns.forEach((btn) => btn.addEventListener("click", onColorClick));
+   ```
 
-setTimeout does not pause execution by itself.
+   - Takeaway: always read `event.currentTarget`/`event.target` explicitly in handlers.
 
-await only waits for a Promise to resolve.
+3. **No input lock during playback**
 
-A Promise must be resolved after the asynchronous task completes, never before.
+   - Problem: user clicks are accepted while the board is flashing, causing interleaving and wrong states.
+   - Fix: use a boolean `acceptingInput` (false while playback is running). Unlock only after `await playSequence(...)`.
 
-Remember this rule:
+   ```js
+   let acceptingInput = false;
+   async function handleRound() {
+     acceptingInput = false;
+     await playSequence(gameSeq);
+     acceptingInput = true;
+   }
+   ```
 
-If resolve() is called before the async task finishes, await becomes useless.
+4. **Not awaiting async playback**
 
-2. Here is my first game logic which depended too much on functions, and I was totally wrong in understanding how the game actually works. Here are the mistakes:
-   const userSeq = [];
-   const gameSeq = [];
-   let level = 0;
+   - Problem: calling `playSequence(...)` without `await` allowed user logic and playback to run together.
+   - Fix: always `await playSequence(...)` so playback finishes before enabling input.
 
-//selecting DOM elements
-const startBtn = document.querySelector(".start-btn");
-const colorBtns = Array.from(document.querySelectorAll(".all-btns div"));
+5. **Name typos and confusing identifiers**
 
-//list of all functions
+   - Problem: `let updatedUserSeq = updatedUserSeq(userSeq);` — function/variable collision and typo.
+   - Fix: use clear verb names for functions and nouns for state: `const newUserSeq = updateUserSequence(userSeq)`.
 
-function generateRandomNum() {
-//generates random number between 0 and 4, which later will be used for playing different colored buttons
-return Math.floor(Math.random() \* 4);
-}
-function checkSequence(userSequence, gameSequence) {}
+6. **Mutation vs purity**
 
-function updateGameSequence(seq) {
-seq.push(generateRandomNum());
-return seq;
-}
-function updateUserSequence(userSequence) {
-userSequence.push(this.dataset.button);
-return userSequence;
-}
+   - Problem: functions sometimes mutated arrays passed in, which made flow harder to reason about.
+   - Fix: decide one approach and stick to it. Prefer explicit mutation in a single place or return new arrays. Document the choice.
 
-async function handleGame(userSeq, gameSeq, level) {
-let updatedGameSeq = updateGameSequence(gameSeq);
-playSequence(updatedGameSeq);
-let updatedUserSeq = updatedUserSeq(userSeq);
-}
+7. **Missing cancellation / leftover timers**
 
-function playBtn(num) {
-return new Promise((resolve) => {
-colorBtns[num].classList.add("active");
-setTimeout(() => {
-colorBtns[num].classList.remove("active");
-resolve();
-}, 300);
-});
-}
-function buttonDelay() {
-return new Promise((resolve, reject) => {
-setTimeout(() => {
-resolve();
-}, 200);
-});
-}
+   - Problem: resetting the game didn’t clear pending timeouts, so buttons could flash after reset.
+   - Fix: store timeout IDs and `clearTimeout()` them on reset/stop.
 
-async function startGame() {
-handleGame([], [], 1);
-}
+8. **Sequence check logic**
 
-async function playSequence(sequence) {
-for (let i = 0; i < sequence.length; i++) {
-await playBtn(sequence[i]);
-await buttonDelay();
-}
-}
+   - Problem: checking full-array equality only at the end. That gives worse UX.
+   - Fix: check incrementally on each user input: compare the latest user entry with the corresponding game value and reject immediately on mismatch.
 
-startBtn.addEventListener("click", startGame);
+---
 
-colorBtns.forEach((button) => {
-button.addEventListener("click", updateUserSequence);
-});
+## Final takeaway (short)
 
-• Wrong assumptions about event handler signatures and this: Your updateUserSequence(userSequence) function expects an array but you passed it as an event handler. The browser will call that handler with an Event object, not with your userSequence. Additionally, relying on this.dataset.button inside a function passed directly to addEventListener is fragile unless you are sure this will be the element (it will be if the handler is a normal function reference on the element, but not if you use arrow functions or bind contexts elsewhere). The right mental model: an event handler receives an event; read event.currentTarget or event.target.dataset.whatever explicitly inside that function, don’t rely on this. Also separate the handler (which extracts the index) from the logic that processes the index (which should accept a plain number). This separation avoids signature confusion.
-
-• Not modelling the input lock (acceptingInput): You never set a lock while playSequence is running. That means user clicks can be processed while the board is flashing, causing interleaving and weird states. Always lock input before starting playback and unlock only after playSequence resolves. Think: when the game is showing the pattern the user should be passive — enforce it.
-
-• Asynchronous sequencing errors — not awaiting playback: In handleGame you call playSequence(updatedGameSeq); and then immediately attempt to update user sequence. If playSequence is asynchronous, you must await it before you allow the user to interact. Otherwise everything happens concurrently. The correct model: await playSequence(...) → unlockInput() → now wait for user clicks.
-
-• Name collision and typos: let updatedUserSeq = updatedUserSeq(userSeq); — that’s a broken call: you used a variable name as a function. Use clear verbs for functions and nouns for variables (updateUserSequence() vs userSequence). Proofread identifiers — JS won’t forgive these.
-
-• Mutating arrays vs returning new arrays: updateGameSequence(seq) { seq.push(generateRandomNum()); return seq; } mutates the passed array. That’s OK if you design around mutation, but it’s safer and easier to reason about to return a new array or clearly document mutation. Prefer either gameSequence.push(...) in a single place, or return a new array from appendRandomMove(gameSequence) so you avoid surprising side effects.
-
-• playBtn initial bug vs promise: earlier you had a playBtn that didn’t return a promise and an async playSequence that awaited it — that never worked. The right mental model: await only works on Promises. playBtn must return a Promise that resolves only after the button’s flash is complete. Inside that promise you perform the UI changes and call resolve() in the timer callback. Don’t attempt to pass UI-changing expressions into resolve(...) as if that will schedule them — resolve() is a notifier, not a wrapper. Put the UI changes immediately where they happen, and call resolve() when done. Example conceptually: add class, setTimeout -> remove class, then call resolve().
-
-• Using resolve() incorrectly: you tried resolve(colorBtns[num].classList.add("active"); setTimeout(...);); — syntactically invalid and conceptually wrong. resolve() accepts a value when you want the Promise to resolve with a value; you don’t put the whole operation inside resolve(). Instead perform changes and then call resolve() after the timeout. Think of the promise body as an imperative script: do stuff, then call resolve().
-
-• Sequence checking logic: Your checkSequence(user, game) was empty. The right approach is incremental: each time the user clicks, compare userSequence[userSequence.length-1] with gameSequence[userSequence.length-1]. If mismatch -> immediate failure. If equal and lengths match -> round win. If equal and length less than gameSequence -> continue waiting for more input. Implementing full-array equality checks only after the user completes the whole sequence is a weaker UX because you should reject early at the first wrong press.
-
-• No cancellation on reset: You didn’t store or clear timeouts in timeoutId. If the user resets mid-playback, you can end up with residual timeouts that will flash buttons unexpectedly. Keep the id and clearTimeout on reset/stop.
+The game works now, but the original attempt taught me the things I didn’t understand: how promises resolve, how to sequence async UI with `await`, event-handler signatures, and why you must lock input during playback. The code is functional but still not perfectly clean — I know the next step is to centralize state, avoid global mutable variables, split responsibilities into small functions, and add robust reset/cancel handling. I’ll refactor this later and try to write the logic from scratch without help.
